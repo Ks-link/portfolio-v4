@@ -72,6 +72,8 @@ const SNAP_DT = CELL_PUB_MS / 1000
 const REMOTE_SNAP_RATE = 14
 const INTERP_DELAY = 0.12
 const MAX_SNAP_BUFFER = 8
+// How long a guest hides a cell it ate while waiting for the host to drop it.
+const EATEN_HIDE_MS = 1500
 const EXTRAP_LIMIT = 0.08
 
 const escapeHtml = (value) =>
@@ -183,7 +185,11 @@ const massCenter = (cells) => {
   return { x: x / m, y: y / m, mass: m }
 }
 
-const makeCell = ({ x, y, mass, owner, color, vx = 0, vy = 0, mergeAt = 0 }) => ({
+// Random so ids minted by different clients don't collide.
+const newCellId = () => Math.floor(Math.random() * 2 ** 32)
+
+const makeCell = ({ x, y, mass, owner, color, vx = 0, vy = 0, mergeAt = 0, id = newCellId() }) => ({
+  id,
   x,
   y,
   vx,
@@ -359,6 +365,7 @@ export const mountPlay = (root) => {
   let lastFoodPub = 0
   let foodDirty = false
   let cellSnapBuffer = []
+  let eatenCells = new Map()
   let hadLocalCells = false
   let playLife = 0
   let remotePlayLife = new Map()
@@ -647,6 +654,7 @@ export const mountPlay = (root) => {
     cells = []
     food = []
     cellSnapBuffer = []
+    eatenCells = new Map()
     time = 0
     launchCool = 0
     aiRespawnAt = new Map()
@@ -803,6 +811,10 @@ export const mountPlay = (root) => {
     cells.splice(preyIndex, 1)
     if (lastOfOwner && eater.owner === localOwner) kills += 1
     if (Number(eater.owner) === Number(localOwner) && Number(prey.owner) !== Number(eater.owner)) {
+      // Host snapshots still hold this cell; hide it so it can't be eaten again.
+      if (session && !isHost && prey.id != null) {
+        eatenCells.set(prey.id, performance.now() + EATEN_HIDE_MS)
+      }
       sfx.kill()
     }
   }
@@ -1092,6 +1104,7 @@ export const mountPlay = (root) => {
         owner: Number(owner),
         color,
         mergeAt: time + mergeLeft,
+        id: data[7] ?? undefined,
       })
       cell.merging = !!data[6]
       clampCell(cell)
@@ -1651,6 +1664,7 @@ export const mountPlay = (root) => {
         Math.round(c.mass * 10) / 10,
         Math.round(Math.max(0, (c.mergeAt || 0) - time) * 100) / 100,
         c.merging ? 1 : 0,
+        c.id ?? null,
       ])
     }
     session.writeInput(payload)
@@ -2295,6 +2309,7 @@ export const mountPlay = (root) => {
   const lerpCell = (a, b, t) => {
     const angleDiff = wrapAngle((b.angle || 0) - (a.angle || 0))
     return {
+      id: b.id,
       x: lerpNum(a.x, b.x, t),
       y: lerpNum(a.y, b.y, t),
       vx: lerpNum(a.vx || 0, b.vx || 0, t),
@@ -2323,6 +2338,7 @@ export const mountPlay = (root) => {
     cell.merging = incoming.merging
     cell.color = incoming.color
     cell.owner = incoming.owner
+    cell.id = incoming.id
   }
 
   const blendOwnerGroup = (prev, next, rate, dt = SNAP_DT) => {
@@ -2333,7 +2349,7 @@ export const mountPlay = (root) => {
   }
 
   const remoteOnly = (list) =>
-    localOwner >= 0 ? list.filter((c) => Number(c.owner) !== Number(localOwner)) : list.slice()
+    list.filter((c) => (localOwner < 0 || Number(c.owner) !== Number(localOwner)) && !eatenCells.has(c.id))
 
   const lerpSnapCells = (fromCells, toCells, alpha) => {
     const fromR = remoteOnly(fromCells)
@@ -2409,6 +2425,8 @@ export const mountPlay = (root) => {
       playing && localOwner >= 0
         ? cells.filter((c) => Number(c.owner) === Number(localOwner))
         : []
+    const now = performance.now()
+    for (const [id, until] of eatenCells) if (now >= until) eatenCells.delete(id)
     const remotes = sampleRemoteCells(time - INTERP_DELAY, dt)
     for (const cell of remotes) clampCell(cell)
     cells = remotes.concat(locals)
@@ -2592,6 +2610,7 @@ export const mountPlay = (root) => {
         isHost = next
         if (next) {
           cellSnapBuffer = []
+          eatenCells = new Map()
           armHostTimer()
         }
         if (next && meta?.empty) {
