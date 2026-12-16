@@ -32,6 +32,20 @@ const killIcon = `
   </svg>
 `
 
+const muteOnIcon = `
+  <svg class="theme-icon" viewBox="0 0 24 24" aria-hidden="true">
+    <path fill="currentColor" d="M3.5 9.1h3.35L11.6 5.15c.42-.32 1.05-.02 1.05.5v12.7c0 .52-.63.82-1.05.5L6.85 14.9H3.5a1 1 0 0 1-1-1v-3.8a1 1 0 0 1 1-1z"/>
+    <path fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" d="M15.4 9.15a3.5 3.5 0 0 1 0 5.7"/>
+  </svg>
+`
+
+const muteOffIcon = `
+  <svg class="theme-icon" viewBox="0 0 24 24" aria-hidden="true">
+    <path fill="currentColor" d="M3.5 9.1h3.35L11.6 5.15c.42-.32 1.05-.02 1.05.5v12.7c0 .52-.63.82-1.05.5L6.85 14.9H3.5a1 1 0 0 1-1-1v-3.8a1 1 0 0 1 1-1z"/>
+    <path fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" d="M16.1 9.2l4.3 5.6M20.4 9.2l-4.3 5.6"/>
+  </svg>
+`
+
 const lavaLampOnIcon = `
   <svg class="theme-icon" viewBox="0 0 24 24" aria-hidden="true">
     <path fill="currentColor"
@@ -368,6 +382,10 @@ app.innerHTML = `
     </button>
     <button type="button" class="corner-btn kill-toggle" aria-label="Die">
       ${killIcon}
+    </button>
+    <button type="button" class="corner-btn mute-toggle" aria-label="Mute game sounds" aria-pressed="false">
+      <span class="mute-icon mute-icon--on">${muteOnIcon}</span>
+      <span class="mute-icon mute-icon--off">${muteOffIcon}</span>
     </button>
   </div>
   <div class="corner-cluster corner-cluster--controls">
@@ -1217,6 +1235,17 @@ colorScheme.addEventListener('change', () => {
 const blobsToggle = document.querySelector('.blobs-toggle')
 const homeToggle = document.querySelector('.home-toggle')
 const killToggle = document.querySelector('.kill-toggle')
+const muteToggle = document.querySelector('.mute-toggle')
+
+const syncMuteToggle = () => {
+  if (!muteToggle) return
+  const muted = play.muted
+  muteToggle.classList.toggle('is-off', muted)
+  muteToggle.setAttribute('aria-pressed', muted ? 'true' : 'false')
+  muteToggle.setAttribute('aria-label', muted ? 'Unmute game sounds' : 'Mute game sounds')
+}
+
+syncMuteToggle()
 
 const getPreferredBlobs = () => {
   const stored = localStorage.getItem('blobSpawn')
@@ -2274,6 +2303,12 @@ document.querySelectorAll('.legal-back').forEach((btn) => {
 
 killToggle?.addEventListener('click', () => {
   play.kill()
+})
+
+muteToggle?.addEventListener('click', (event) => {
+  event.stopPropagation()
+  play.setMuted(!play.muted)
+  syncMuteToggle()
 })
 
 workBack?.addEventListener('click', () => {

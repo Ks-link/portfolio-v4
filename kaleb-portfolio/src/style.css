@@ -1772,11 +1772,29 @@ html[data-cursor="ring"] .blob-cursor.is-down .blob-cursor-shape {
   }
 }
 
-.corner-btn.kill-toggle {
+.corner-btn.kill-toggle,
+.corner-btn.mute-toggle {
   display: none;
 }
 
-#app[data-screen="play"]:has(.play-root.is-playing) .kill-toggle {
+#app[data-screen="play"]:has(.play-root.is-playing) .kill-toggle,
+#app[data-screen="play"]:has(.play-root.is-playing) .mute-toggle {
+  display: inline-flex;
+}
+
+.mute-toggle .mute-icon {
+  display: inline-flex;
+}
+
+.mute-toggle .mute-icon--off {
+  display: none;
+}
+
+.mute-toggle.is-off .mute-icon--on {
+  display: none;
+}
+
+.mute-toggle.is-off .mute-icon--off {
   display: inline-flex;
 }
 
@@ -2754,7 +2772,8 @@ html[data-cursor="ring"] .blob-cursor.is-down .blob-cursor-shape {
 }
 
 .home-toggle .theme-icon,
-.kill-toggle .theme-icon {
+.kill-toggle .theme-icon,
+.mute-toggle .theme-icon {
   width: 1.12rem;
   height: 1.12rem;
 }
