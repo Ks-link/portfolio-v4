@@ -112,7 +112,7 @@ export const createPlaySfx = () => {
       voice({ freq: 420, to: 210, dur: 0.06, peak: 0.06 })
     },
     boost() {
-      if (!allow('boost', 190)) return
+      if (!allow('boost', 95)) return
       voice({ freq: 510, dur: 0.032, peak: 0.028 })
     },
   }

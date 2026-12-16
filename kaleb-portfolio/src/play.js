@@ -1030,7 +1030,7 @@ export const mountPlay = (root) => {
         if (hypot(dx, dy) < reach && canEatPellet(cell, pellet)) {
           cell.mass += pellet.mass
           food.splice(i, 1)
-          noteEat(cell, pellet)
+          noteEat(cell)
           if (!pellet.ejected && anyPresent()) spawnFoodOne()
           else foodDirty = true
         }
@@ -1050,7 +1050,7 @@ export const mountPlay = (root) => {
         if (hypot(dx, dy) < reach && canEatPellet(cell, pellet)) {
           cell.mass += pellet.mass
           food.splice(i, 1)
-          noteEat(cell, pellet)
+          noteEat(cell)
         }
       }
     }
@@ -1286,9 +1286,8 @@ export const mountPlay = (root) => {
     }
   }
 
-  const noteEat = (cell, pellet) => {
+  const noteEat = (cell) => {
     if (Number(cell.owner) !== Number(localOwner)) return
-    if (pellet.ejected && Number(pellet.owner) === Number(cell.owner)) return
     sfx.eat(cell.mass)
   }
 
