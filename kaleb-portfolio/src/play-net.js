@@ -152,6 +152,7 @@ export const packCells = (cells) =>
     Math.round((c.stretch || 0) * 100) / 100,
     Math.round((c.angle || 0) * 100) / 100,
     c.merging ? 1 : 0,
+    c.id ?? null,
   ])
 
 export const unpackCells = (packed) => {
@@ -172,6 +173,7 @@ export const unpackCells = (packed) => {
         stretch: cell[8],
         angle: cell[9],
         merging: !!cell[10],
+        id: cell[11],
         phase: 0,
         wobble: 1,
       }
