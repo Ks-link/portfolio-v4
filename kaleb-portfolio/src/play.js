@@ -21,6 +21,7 @@ import {
   unpackFood,
 } from './play-net.js'
 import { AI_COLORS, DEFAULT_ACCENT, FOOD_PALETTE } from './blob-colors.js'
+import { createPlaySfx } from './play-sfx.js'
 
 const GRID = 88
 const WORLD = GRID * 48
@@ -199,7 +200,9 @@ const makeCell = ({ x, y, mass, owner, color, vx = 0, vy = 0, mergeAt = 0 }) => 
 })
 
 export const mountPlay = (root) => {
-  if (!root) return { start() {}, stop() {}, kill() {} }
+  if (!root) return { start() {}, stop() {}, kill() {}, get muted() { return false }, setMuted() {} }
+
+  const sfx = createPlaySfx()
 
   const canvas = document.createElement('canvas')
   canvas.className = 'play-canvas'
@@ -799,6 +802,9 @@ export const mountPlay = (root) => {
     eater.mass += prey.mass
     cells.splice(preyIndex, 1)
     if (lastOfOwner && eater.owner === localOwner) kills += 1
+    if (Number(eater.owner) === Number(localOwner) && Number(prey.owner) !== Number(eater.owner)) {
+      sfx.kill()
+    }
   }
 
   const liveUserCount = () => {
@@ -1024,6 +1030,7 @@ export const mountPlay = (root) => {
         if (hypot(dx, dy) < reach && canEatPellet(cell, pellet)) {
           cell.mass += pellet.mass
           food.splice(i, 1)
+          noteEat(cell)
           if (!pellet.ejected && anyPresent()) spawnFoodOne()
           else foodDirty = true
         }
@@ -1043,6 +1050,7 @@ export const mountPlay = (root) => {
         if (hypot(dx, dy) < reach && canEatPellet(cell, pellet)) {
           cell.mass += pellet.mass
           food.splice(i, 1)
+          noteEat(cell)
         }
       }
     }
@@ -1278,7 +1286,13 @@ export const mountPlay = (root) => {
     }
   }
 
+  const noteEat = (cell) => {
+    if (Number(cell.owner) !== Number(localOwner)) return
+    sfx.eat(cell.mass)
+  }
+
   const handleLocalDeath = () => {
+    sfx.die()
     playLockedUntil = performance.now() + 550
     if (scoreQualifies(peakScore, boardEntries) && !naming) showNamePrompt(peakScore)
     if (playing) pause()
@@ -1439,7 +1453,10 @@ export const mountPlay = (root) => {
             shots += 1
           }
         }
-        if (shots && session && !isHost) pendingEjectSeq += shots
+        if (shots) {
+          sfx.boost()
+          if (session && !isHost) pendingEjectSeq += shots
+        }
       }
     }
     // Primed so the first frame of a press ejects immediately.
@@ -2085,7 +2102,10 @@ export const mountPlay = (root) => {
     if (!player.length) return
     const aim = shootAim(player)
     pendingSplitSeq += 1
-    if (launchOwner(localOwner, aim.x, aim.y)) launchCool = 0.42
+    if (launchOwner(localOwner, aim.x, aim.y)) {
+      launchCool = 0.42
+      sfx.shoot()
+    }
     if (!isHost) publishInput(performance.now(), true)
   }
 
@@ -2485,6 +2505,7 @@ export const mountPlay = (root) => {
   const beginPlay = async () => {
     if (!running || playing || naming || claiming) return
     if (performance.now() < playLockedUntil) return
+    sfx.unlock()
     if (
       localOwner >= 0 &&
       isHumanOwner(localOwner) &&
@@ -2742,5 +2763,15 @@ export const mountPlay = (root) => {
   ejectBtn?.addEventListener('lostpointercapture', releaseEject)
   ejectBtn?.addEventListener('contextmenu', (e) => e.preventDefault())
 
-  return { start, stop, kill }
+  return {
+    start,
+    stop,
+    kill,
+    get muted() {
+      return sfx.muted
+    },
+    setMuted(next) {
+      sfx.setMuted(next)
+    },
+  }
 }
