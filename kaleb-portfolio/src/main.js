@@ -1,6 +1,7 @@
 import './style.css'
 import { createMetaballs, parseCssColor } from './metaballs.js'
 import { mountPlay } from './play.js'
+import { mountTracker } from './tracker.js'
 import { ACCENT_PALETTE, DEFAULT_ACCENT } from './blob-colors.js'
 
 const sunIcon = `
@@ -504,7 +505,7 @@ app.innerHTML = `
           <span class="stage-map__blob" data-to="experience"></span>
           <span class="stage-map__blob stage-map__blob--locked" data-to="privacy" aria-hidden="true"></span>
           <span class="stage-map__blob" data-to="contact"></span>
-          <span class="stage-map__void"></span>
+          <span class="stage-map__blob" data-to="login"></span>
         </div>
       </div>
       <div class="stage-map__grid">
@@ -534,7 +535,10 @@ app.innerHTML = `
           ${stageMapSelectArrow}
           <span class="stage-map__label">contact</span>
         </button>
-        <span class="stage-map__slot" aria-hidden="true"></span>
+        <button type="button" class="stage-map__cell" data-to="login" aria-label="Log in">
+          ${stageMapSelectArrow}
+          <span class="stage-map__label">log in</span>
+        </button>
       </div>
     </div>
   </nav>
@@ -578,6 +582,10 @@ app.innerHTML = `
     </div>
     <div class="swipe-hints__set swipe-hints__set--contact">
       ${swipeDir('up', 'about', 'about')}
+      ${swipeDir('right', 'login', 'log in')}
+    </div>
+    <div class="swipe-hints__set swipe-hints__set--login">
+      ${swipeDir('left', 'contact', 'contact')}
     </div>
   </nav>
   <div class="stage">
@@ -802,6 +810,7 @@ app.innerHTML = `
         </div>
       </div>
     </section>
+    <section class="screen screen--login" aria-label="Log in"></section>
     <section class="screen screen--experience" aria-labelledby="experience-heading">
       <div class="screen-inner">
         <h2 id="experience-heading" class="screen-title">Experience</h2>
@@ -1591,7 +1600,7 @@ if (typeof mobileMenuMq.addEventListener === 'function') {
   mobileMenuMq.addListener(onMobileMenuMqChange)
 }
 
-const screens = new Set(['play', 'home', 'work', 'about', 'experience', 'contact', 'terms', 'privacy'])
+const screens = new Set(['play', 'home', 'work', 'about', 'experience', 'contact', 'login', 'terms', 'privacy'])
 const lockedScreens = new Set(['terms', 'privacy'])
 const hoverPreviewMq = window.matchMedia('(hover: hover)')
 
@@ -1745,7 +1754,16 @@ const edgeNav = {
   work: { left: 'home', bottom: 'experience' },
   about: { top: 'home', right: 'experience', bottom: 'contact' },
   experience: { left: 'about', top: 'work' },
-  contact: { top: 'about' },
+  contact: { top: 'about', right: 'login' },
+  login: { left: 'contact' },
+}
+
+// The log in screen becomes the media tracker once the owner is logged in.
+let trackerOpen = false
+
+const labelForDest = (dest) => {
+  if (dest === 'login') return trackerOpen ? 'tracker' : 'log in'
+  return dest
 }
 
 const ariaForDest = (dest) => {
@@ -1755,6 +1773,7 @@ const ariaForDest = (dest) => {
   if (dest === 'about') return 'About'
   if (dest === 'experience') return 'Experience'
   if (dest === 'contact') return 'Get In Touch'
+  if (dest === 'login') return trackerOpen ? 'Media tracker' : 'Log in'
   if (dest === 'terms') return 'Terms & Conditions'
   if (dest === 'privacy') return 'Privacy Policy'
   return dest
@@ -1969,9 +1988,24 @@ const syncNavLabels = (screen, project = '') => {
     const dest = edgeNav[screen]?.[btn.dataset.edge]
     if (!dest) return
     btn.setAttribute('aria-label', ariaForDest(dest))
-    if (labelEl) labelEl.textContent = dest
+    if (labelEl) labelEl.textContent = labelForDest(dest)
   })
 }
+
+const loginScreen = document.querySelector('.screen--login')
+const tracker = mountTracker(loginScreen, {
+  onLoginChange: (loggedIn) => {
+    trackerOpen = loggedIn
+    const label = labelForDest('login')
+    const aria = ariaForDest('login')
+    loginScreen.setAttribute('aria-label', aria)
+    const cell = stageMapCells.find((c) => c.dataset.to === 'login')
+    cell.setAttribute('aria-label', aria)
+    cell.querySelector('.stage-map__label').textContent = label
+    document.querySelector('.swipe-hints__dir[data-to="login"] .swipe-hints__label').textContent = label
+    syncNavLabels(app.dataset.screen, app.dataset.project)
+  },
+})
 
 let stageMapTravelTimer = 0
 const syncStageMap = (screen) => {
@@ -2196,6 +2230,7 @@ const setRoute = (screen, project = '', { push = false, focus = false } = {}) =>
   if (screen !== prevScreen) flashStageMapTravel(screen)
   if (screen === 'play') play.start()
   else play.stop()
+  tracker.setActive(screen === 'login')
   routeEffects.syncCursor()
 
   if (opening && workDetailEl) {
@@ -2393,7 +2428,11 @@ const swipeMap = {
     y: { dir: 1, to: 'work', needTop: true },
   },
   contact: {
+    x: { dir: -1, to: 'login' },
     y: { dir: 1, to: 'about', needTop: true },
+  },
+  login: {
+    x: { dir: 1, to: 'contact' },
   },
 }
 
