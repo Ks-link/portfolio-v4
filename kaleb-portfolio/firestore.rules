@@ -18,6 +18,22 @@ service cloud.firestore {
     // Next hardening step: Firebase App Check on creates (requires console setup
     // + client token). Do not enable request.app != null until App Check ships.
     //
+    // Collection: media
+    // Document ID: auto-id
+    // Fields:
+    //   - category: string (required, immutable) - one of the ids in isValidMedia
+    //   - title: string (required, 1-200)
+    //   - creator: string (required, 0-200) - author, artist, director, etc.
+    //   - status: string (required) - want | active | done
+    //   - rating: int 1-5 or null (required)
+    //   - notes: string (required, 0-2000)
+    //   - finishedOn: 'YYYY-MM-DD' string or null (required)
+    //   - createdAt: timestamp (required, server time, immutable)
+    //
+    // Private media tracker. Only the owner account can read or write it.
+    // The email check is safe because Firebase allows one account per email, so
+    // the owner account must exist before the Email/Password provider is public.
+    //
     // ===============================================================
     // Helper Functions
     // ===============================================================
@@ -36,10 +52,43 @@ service cloud.firestore {
         && data.createdAt == request.time;
     }
 
+    function isOwner() {
+      return request.auth != null
+        && request.auth.token.email == 'tracker@kaleblink.com'
+        && request.auth.token.firebase.sign_in_provider == 'password';
+    }
+
+    function isValidMedia(data) {
+      return data.keys().hasOnly(['category', 'title', 'creator', 'status', 'rating', 'notes', 'finishedOn', 'createdAt'])
+        && data.category in ['movies', 'books', 'songs', 'albums', 'games', 'anime', 'standup']
+        && data.title is string
+        && data.title.size() > 0
+        && data.title.size() <= 200
+        && data.creator is string
+        && data.creator.size() <= 200
+        && data.status in ['want', 'active', 'done']
+        && (data.rating == null || data.rating is int && data.rating >= 1 && data.rating <= 5)
+        && data.notes is string
+        && data.notes.size() <= 2000
+        && (data.finishedOn == null || data.finishedOn is string && data.finishedOn.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$'))
+        && data.createdAt is timestamp;
+    }
+
     match /scores/{scoreId} {
       allow get, list: if true;
       allow create: if isValidScore(request.resource.data);
       allow update, delete: if false;
+    }
+
+    match /media/{mediaId} {
+      allow get, list, delete: if isOwner();
+      allow create: if isOwner()
+        && isValidMedia(request.resource.data)
+        && request.resource.data.createdAt == request.time;
+      allow update: if isOwner()
+        && isValidMedia(request.resource.data)
+        && request.resource.data.category == resource.data.category
+        && request.resource.data.createdAt == resource.data.createdAt;
     }
   }
 }
